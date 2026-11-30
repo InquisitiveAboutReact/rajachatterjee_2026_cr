@@ -702,27 +702,98 @@ function App() {
         </div>
       </section>
 
-      <section className="shell experience reveal-section" id="experience">
-        <div className="section-kicker"><span></span> The detail</div>
-        <div className="cred-grid">
-          <div>
-            <h2>Experience that<br />travels well.</h2>
-            <p className="experience-copy">18+ years across technical delivery, program management, and full-stack development.</p>
-            <div className="tags-cloud">
-              <span className="tag-pill">Enterprise AI Architect </span>
-              <span className="tag-pill">UI Full Stack</span>
-              <span className="tag-pill">Container Services, Oracle Cloud Fusion HCM</span>
-              <span className="tag-pill">Products [SAP Concur, Guidewire]</span>
-              <span className="tag-pill">ITIL, Managed Services, Agile delivery</span>
-            </div>
-          </div>
-          <div className="numbers-col">
-            <div className="number-item"><strong>18+</strong><small>years in technology</small></div>
-            <div className="number-item"><strong>360°</strong><small>delivery ownership</small></div>
-          </div>
-        </div>
-        <div style={{ marginTop: '30px' }}><Timeline /></div>
-      </section>
+      <section className="shell experience reveal-section" id="experience" style={{ padding: '40px 0' }}>
+  {/* Section Kicker */}
+  <div className="section-kicker" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#22d3ee', marginBottom: '20px' }}>
+    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22d3ee', boxShadow: '0 0 8px #22d3ee' }}></span> 
+    The Detail
+  </div>
+
+  {/* Main Experience Card Container */}
+  <div 
+    className="cred-grid" 
+    style={{ 
+      display: 'grid', 
+      gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', 
+      gap: '32px', 
+      alignItems: 'center',
+      padding: '36px',
+      borderRadius: '20px',
+      backgroundColor: '#080d1a',
+      border: '1px solid rgba(6, 182, 212, 0.25)',
+      boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05)'
+    }}
+  >
+    {/* Left Column: Copy & Tags */}
+    <div>
+      <h2 style={{ fontSize: '32px', fontWeight: 800, color: '#ffffff', lineHeight: 1.2, letterSpacing: '-0.02em', marginBottom: '14px' }}>
+        Experience that<br />travels well.
+      </h2>
+      <p className="experience-copy" style={{ fontSize: '14px', color: '#94a3b8', lineHeight: 1.6, marginBottom: '22px' }}>
+        18+ years across technical delivery, program management, and full-stack development.
+      </p>
+
+      {/* Tags Cloud */}
+      <div className="tags-cloud" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' }}>
+        <span className="tag-pill" style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '9999px', backgroundColor: 'rgba(30, 41, 59, 0.75)', color: '#38bdf8', border: '1px solid rgba(51, 65, 85, 0.85)' }}>Enterprise AI Architect</span>
+        <span className="tag-pill" style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '9999px', backgroundColor: 'rgba(30, 41, 59, 0.75)', color: '#38bdf8', border: '1px solid rgba(51, 65, 85, 0.85)' }}>UI Full Stack</span>
+        <span className="tag-pill" style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '9999px', backgroundColor: 'rgba(30, 41, 59, 0.75)', color: '#38bdf8', border: '1px solid rgba(51, 65, 85, 0.85)' }}>Container Services, Oracle Cloud Fusion HCM</span>
+        <span className="tag-pill" style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '9999px', backgroundColor: 'rgba(30, 41, 59, 0.75)', color: '#38bdf8', border: '1px solid rgba(51, 65, 85, 0.85)' }}>Products [SAP Concur, Guidewire]</span>
+        <span className="tag-pill" style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '9999px', backgroundColor: 'rgba(30, 41, 59, 0.75)', color: '#38bdf8', border: '1px solid rgba(51, 65, 85, 0.85)' }}>ITIL, Managed Services, Agile delivery</span>
+      </div>
+
+      {/* Credly Profile Quick Action Button */}
+      <a 
+        href="https://www.credly.com/users/raja-chatterjee.cbb22572/badges/credly" 
+        target="_blank" 
+        rel="noopener noreferrer"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '10px',
+          padding: '10px 18px',
+          borderRadius: '12px',
+          backgroundColor: 'rgba(15, 23, 42, 0.9)',
+          border: '1px solid rgba(16, 185, 129, 0.4)',
+          color: '#34d399',
+          fontSize: '13px',
+          fontWeight: 600,
+          textDecoration: 'none',
+          boxShadow: '0 4px 15px rgba(16, 185, 129, 0.1)',
+          transition: 'all 0.2s ease'
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.transform = 'translateY(-2px)';
+          e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.8)';
+          e.currentTarget.style.boxShadow = '0 6px 20px rgba(16, 185, 129, 0.25)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.transform = 'translateY(0)';
+          e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+          e.currentTarget.style.boxShadow = '0 4px 15px rgba(16, 185, 129, 0.1)';
+        }}
+      >
+        <span style={{ fontSize: '15px' }}>🏅</span>
+        <span>View Verified Credly Badges</span>
+        <span style={{ fontSize: '12px', marginLeft: '4px' }}>&rarr;</span>
+      </a>
+    </div>
+
+    {/* Right Column: Numbers Metric Display */}
+    <div className="numbers-col" style={{ display: 'flex', flexDirection: 'column', gap: '24px', borderLeft: '1px solid rgba(30, 41, 59, 0.8)', paddingLeft: '32px' }}>
+      <div className="number-item" style={{ display: 'flex', flexDirection: 'column' }}>
+        <strong style={{ fontSize: '48px', fontWeight: 800, background: 'linear-gradient(135deg, #ffffff 40%, #22d3ee 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', lineHeight: 1 }}>18+</strong>
+        <small style={{ fontSize: '13px', color: '#94a3b8', marginTop: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>years in technology</small>
+      </div>
+      <div className="number-item" style={{ display: 'flex', flexDirection: 'column' }}>
+        <strong style={{ fontSize: '48px', fontWeight: 800, background: 'linear-gradient(135deg, #ffffff 40%, #c084fc 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', lineHeight: 1 }}>360°</strong>
+        <small style={{ fontSize: '13px', color: '#94a3b8', marginTop: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>delivery ownership</small>
+      </div>
+    </div>
+  </div>
+
+  <div style={{ marginTop: '30px' }}><Timeline /></div>
+</section>
 
       {/* Embedded Option 3: Quick Reaction Widget */}
       <section className="shell" style={{ margin: '40px auto' }}>
