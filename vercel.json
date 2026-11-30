@@ -4,12 +4,15 @@
       "gh-pages": false
     }
   },
+  "crons": [{ "path": "/api/sandbox-warm", "schedule": "0 6 * * *" }],
   "functions": {
     "api/mcp.js": {
       "memory": 1024,
       "maxDuration": 15
     },
-    "api/match-jd.js": { "maxDuration": 60 }
+    "api/match-jd.js": { "maxDuration": 60 },
+    "api/sandbox.js": { "maxDuration": 30 },
+    "api/sandbox-warm.js": { "maxDuration": 60 }
   },
   "rewrites": [
     {

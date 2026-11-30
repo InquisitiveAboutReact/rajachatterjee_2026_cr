@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOpen }) => {
   const [internalIsOpen, setInternalIsOpen] = useState(false);
-  
+
   // Safe fallback if parent component doesn't pass isOpen/setIsOpen props
   const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
   const setIsOpen = externalSetIsOpen !== undefined ? externalSetIsOpen : setInternalIsOpen;
@@ -10,6 +10,100 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
   const [query, setQuery] = useState('Analyze enterprise delivery experience');
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState(null);
+  const [sandboxStatus, setSandboxStatus] = useState('checking');
+
+  // Status is checked only when the modal opens, so visitors who never open
+  // the sandbox don't wake n8n.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setSandboxStatus('checking');
+    fetch('/api/sandbox-status')
+      .then((r) => r.json())
+      .then((d) => { if (!cancelled) setSandboxStatus(d.status); })
+      .catch(() => { if (!cancelled) setSandboxStatus('warming'); });
+    return () => { cancelled = true; };
+  }, [isOpen]);
+
+  // ---- Draggable trigger pill ----
+  const POS_KEY = 'n8nSandboxPillPos';
+  const [pillPos, setPillPos] = useState(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(POS_KEY));
+      return saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const pillDrag = useRef({
+    active: false, moved: false, startX: 0, startY: 0,
+    originX: 0, originY: 0, w: 0, h: 0, last: null
+  });
+
+  const clampPos = (x, y, w, h) => ({
+    x: Math.min(Math.max(8, x), window.innerWidth - w - 8),
+    y: Math.min(Math.max(8, y), window.innerHeight - h - 8),
+  });
+
+  useEffect(() => {
+    const onResize = () => {
+      setPillPos((p) => (p ? clampPos(p.x, p.y, pillDrag.current.w || 200, pillDrag.current.h || 44) : p));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const onPillPointerDown = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    pillDrag.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: rect.left,
+      originY: rect.top,
+      w: rect.width,
+      h: rect.height,
+      last: null,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPillPointerMove = (e) => {
+    const d = pillDrag.current;
+    if (!d.active) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < 5) return; // small movements count as a click
+    d.moved = true;
+    d.last = clampPos(d.originX + dx, d.originY + dy, d.w, d.h);
+    setPillPos(d.last);
+  };
+
+  const onPillPointerUp = (e) => {
+    const d = pillDrag.current;
+    if (!d.active) return;
+    d.active = false;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (d.moved && d.last) {
+      try {
+        window.localStorage.setItem(POS_KEY, JSON.stringify(d.last));
+      } catch {
+        // Storage can be blocked. The pill still works, it just won't remember its position.
+      }
+    }
+  };
+
+  const onPillClick = () => {
+    // A drag also fires a click on release, so ignore that one.
+    if (pillDrag.current.moved) {
+      pillDrag.current.moved = false;
+      return;
+    }
+    setIsOpen(true);
+  };
 
   const quickPrompts = [
     'Summarize OCI Certifications',
@@ -40,6 +134,9 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
 
       if (res.status === 429) {
         throw new Error('This demo has reached its hourly limit. Please try again later.');
+      }
+      if (res.status === 502 || res.status === 504) {
+        throw new Error('The sandbox is warming up. Please try again in about 30 seconds.');
       }
       if (!res.ok) {
         throw new Error('The sandbox is temporarily unavailable. Please try again shortly.');
@@ -107,41 +204,42 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
 
   return (
     <>
-      {/* 1. Floating Trigger Pill Button (Hidden when modal is open) */}
+      {/* 1. Floating Trigger Pill Button (draggable, hidden when modal is open) */}
       {!isOpen && (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          aria-label="Open live n8n sandbox. Drag to move."
+          title="Drag to move"
+          onPointerDown={onPillPointerDown}
+          onPointerMove={onPillPointerMove}
+          onPointerUp={onPillPointerUp}
+          onPointerCancel={onPillPointerUp}
+          onClick={onPillClick}
           style={{
             position: 'fixed',
-            bottom: '24px',
-            left: '24px',
+            ...(pillPos ? { left: pillPos.x, top: pillPos.y } : { left: 24, bottom: 24 }),
             zIndex: 35,
             display: 'flex',
             alignItems: 'center',
             gap: '10px',
-            padding: '10px 18px',
+            padding: '10px 18px 10px 12px',
             borderRadius: '9999px',
-            backgroundColor: '#0b1324',
+            backgroundColor: 'rgba(11, 19, 36, 0.92)',
+            backdropFilter: 'blur(10px)',
             border: '1px solid rgba(6, 182, 212, 0.45)',
             boxShadow: '0 8px 25px rgba(0, 0, 0, 0.5), 0 0 15px rgba(6, 182, 212, 0.2)',
             color: '#22d3ee',
             fontSize: '13px',
             fontWeight: 600,
-            cursor: 'pointer',
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            transition: 'transform 0.2s ease, box-shadow 0.2s ease'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.6), 0 0 22px rgba(6, 182, 212, 0.4)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)';
-            e.currentTarget.style.boxShadow = '0 8px 25px rgba(0, 0, 0, 0.5), 0 0 15px rgba(6, 182, 212, 0.2)';
+            cursor: 'grab',
+            touchAction: 'none',
+            userSelect: 'none',
+            fontFamily: 'system-ui, -apple-system, sans-serif'
           }}
         >
+          <span aria-hidden="true" style={{ color: '#475569', fontSize: '12px', letterSpacing: '-2px', lineHeight: 1 }}>⋮⋮</span>
           <span
+            aria-hidden="true"
             style={{
               width: '8px',
               height: '8px',
@@ -150,7 +248,7 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
               boxShadow: '0 0 8px #10b981'
             }}
           />
-          <span>Live N8N test sandbox</span>
+          <span>Live n8n sandbox</span>
         </button>
       )}
 
@@ -196,9 +294,9 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
                 <span style={{ padding: '5px 12px', borderRadius: '9999px', fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', backgroundColor: 'rgba(8, 51, 68, 0.85)', color: '#22d3ee', border: '1px solid rgba(6, 182, 212, 0.35)' }}>
                   LIVE n8n AGENTIC SANDBOX
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#94a3b8' }}>
-                  <span>Pipeline: {loading ? 'Executing...' : 'Active'}</span>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: loading ? '#fbbf24' : '#34d399', boxShadow: loading ? '0 0 8px #fbbf24' : '0 0 8px #34d399' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: sandboxStatus === 'online' ? '#34d399' : '#fbbf24' }}>
+                  <span>{loading ? 'Executing...' : sandboxStatus === 'online' ? 'Sandbox online' : sandboxStatus === 'checking' ? 'Checking status' : 'Warming up, first prompt may take about 30 seconds'}</span>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: loading ? '#fbbf24' : sandboxStatus === 'online' ? '#34d399' : '#fbbf24', boxShadow: loading ? '0 0 8px #fbbf24' : 'none' }} />
                 </div>
               </div>
 
