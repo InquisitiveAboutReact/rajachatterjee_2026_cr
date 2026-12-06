@@ -153,9 +153,10 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
       const steps = Array.isArray(payload?.executionSteps)
         ? payload.executionSteps
         : [
-            { node: 'Webhook Trigger', timeMs: 14, status: 'success' },
-            { node: 'AI Agent (LLM)', timeMs: 1240, status: 'success' },
-            { node: 'Code Formatter', timeMs: 5, status: 'success' }
+            { node: 'Webhook', status: 'success' },
+            { node: 'AI Agent (Groq)', status: 'success' },
+            { node: 'Code in JavaScript', status: 'success' },
+            { node: 'Respond to Webhook', status: 'success' }
           ];
 
       setResponse({ output: outputText, executionSteps: steps });
@@ -163,44 +164,46 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
       console.error('Sandbox Execution Error:', err);
       setResponse({
         output: err.message,
-        executionSteps: [{ node: 'Webhook Request', timeMs: 0, status: 'error' }]
+        executionSteps: [{ node: 'Webhook Request', status: 'error' }]
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const getNodeStyle = (nodeIndex) => {
-    const isError = response?.executionSteps?.[0]?.status === 'error';
-    const isComplete = !!response && !loading && !isError;
-
-    let borderColor = 'rgba(71, 85, 105, 0.7)';
-    let glow = 'none';
-    let badgeColor = '#64748b';
-
-    if (loading) {
-      borderColor = '#fbbf24';
-      glow = '0 0 15px rgba(251, 191, 36, 0.25)';
-      badgeColor = '#fbbf24';
-    } else if (isError && nodeIndex === 0) {
-      borderColor = '#f43f5e';
-      glow = '0 0 15px rgba(244, 63, 94, 0.3)';
-      badgeColor = '#f43f5e';
-    } else if (isComplete) {
-      borderColor = '#10b981';
-      glow = '0 0 15px rgba(16, 185, 129, 0.22)';
-      badgeColor = '#10b981';
-    }
-
-    return { borderColor, glow, badgeColor };
-  };
-
-  const nodes = [
-    { id: 'webhook', title: 'Webhook', sub: 'POST /trigger', icon: '⚡', color: '#ec4899' },
-    { id: 'agent', title: 'AI Agent', sub: 'Orchestrator + LLM', icon: '🤖', color: '#8b5cf6' },
-    { id: 'code', title: 'Code Formatter', sub: 'JSON Schema', icon: '{ }', color: '#f59e0b' },
-    { id: 'respond', title: 'Respond', sub: '200 OK Payload', icon: '↩', color: '#06b6d4' }
+  // ---- Canvas: mirrors the live n8n workflow ----
+  // Main chain on the middle row, Gmail branch above the If node's true output,
+  // Groq model below the AI Agent. Sandbox requests take the false branch.
+  const topoNodes = [
+    { id: 'webhook', x: 20, y: 118, title: 'Webhook', sub: 'POST /trigger', icon: '⚡', color: '#ec4899' },
+    { id: 'if', x: 180, y: 118, title: 'If', sub: 'Route by type', icon: '⑂', color: '#22c55e' },
+    { id: 'gmail', x: 340, y: 20, title: 'Send a message', sub: 'send: message', icon: '✉', color: '#ea4335' },
+    { id: 'respond1', x: 500, y: 20, title: 'Respond to Webhook1', sub: '200 OK payload', icon: '↩', color: '#06b6d4' },
+    { id: 'agent', x: 340, y: 118, title: 'AI Agent', sub: 'Orchestrator + LLM', icon: '🤖', color: '#8b5cf6' },
+    { id: 'code', x: 500, y: 118, title: 'Code in JavaScript', sub: 'JSON formatter', icon: '{ }', color: '#f59e0b' },
+    { id: 'respond', x: 660, y: 118, title: 'Respond to Webhook', sub: '200 OK payload', icon: '↩', color: '#06b6d4' },
+    { id: 'groq', x: 210, y: 230, title: 'Groq Chat Model', sub: 'Model', icon: '9', color: '#f97316' }
   ];
+
+  const topoEdges = [
+    { d: 'M150 150 L180 150', dashed: false },
+    { d: 'M310 137 C 325 137, 325 52, 340 52', dashed: false },
+    { d: 'M310 163 C 325 163, 325 150, 340 150', dashed: false },
+    { d: 'M470 52 L500 52', dashed: false },
+    { d: 'M470 150 L500 150', dashed: false },
+    { d: 'M630 150 L660 150', dashed: false },
+    { d: 'M275 230 L380 182', dashed: true }
+  ];
+
+  const edgeColor = loading ? '#fbbf24' : response ? '#10b981' : '#334155';
+
+  const topoState = (id) => {
+    const isError = response?.executionSteps?.[0]?.status === 'error';
+    if (loading) return { border: '#fbbf24', glow: '0 0 14px rgba(251, 191, 36, 0.25)', dot: '#fbbf24' };
+    if (isError && id === 'webhook') return { border: '#f43f5e', glow: '0 0 14px rgba(244, 63, 94, 0.3)', dot: '#f43f5e' };
+    if (response && !isError) return { border: '#10b981', glow: '0 0 14px rgba(16, 185, 129, 0.22)', dot: '#10b981' };
+    return { border: 'rgba(71, 85, 105, 0.7)', glow: 'none', dot: '#64748b' };
+  };
 
   return (
     <>
@@ -347,94 +350,84 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
                 N8N WORKFLOW TOPOLOGY
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: '640px', gap: '8px' }}>
-                {nodes.map((node, idx) => {
-                  const styleState = getNodeStyle(idx);
+              <div style={{ position: 'relative', width: '820px', height: '310px' }}>
+                <svg width="820" height="310" style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none' }}>
+                  <defs>
+                    <marker id="topoArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M0,0 L10,5 L0,10 z" fill="#64748b" />
+                    </marker>
+                  </defs>
+                  {topoEdges.map((e, i) => (
+                    <path
+                      key={i}
+                      d={e.d}
+                      fill="none"
+                      stroke={edgeColor}
+                      strokeWidth="2"
+                      strokeDasharray={e.dashed ? '5 4' : undefined}
+                      markerEnd="url(#topoArrow)"
+                      style={{ transition: 'stroke 0.3s ease' }}
+                    />
+                  ))}
+                </svg>
+
+                {topoNodes.map((n) => {
+                  const s = topoState(n.id);
                   return (
-                    <React.Fragment key={node.id}>
-                      {/* Node Box */}
+                    <div
+                      key={n.id}
+                      style={{
+                        position: 'absolute',
+                        left: n.x,
+                        top: n.y,
+                        width: '130px',
+                        height: '64px',
+                        boxSizing: 'border-box',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        backgroundColor: '#111827',
+                        border: `1.5px solid ${s.border}`,
+                        boxShadow: s.glow,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        transition: 'all 0.3s ease'
+                      }}
+                    >
                       <div
                         style={{
-                          flex: 1,
-                          padding: '10px 12px',
-                          borderRadius: '10px',
-                          backgroundColor: '#111827',
-                          border: `1.5px solid ${styleState.borderColor}`,
-                          boxShadow: styleState.glow,
+                          width: '30px',
+                          height: '30px',
+                          borderRadius: '8px',
+                          flexShrink: 0,
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
-                          position: 'relative',
-                          transition: 'all 0.3s ease'
+                          justifyContent: 'center',
+                          fontSize: '13px',
+                          fontWeight: 700,
+                          backgroundColor: `${n.color}20`,
+                          border: `1px solid ${n.color}60`,
+                          color: n.color
                         }}
                       >
-                        <div
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '8px',
-                            backgroundColor: `${node.color}20`,
-                            border: `1px solid ${node.color}60`,
-                            color: node.color,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '14px',
-                            fontWeight: 700,
-                            flexShrink: 0
-                          }}
-                        >
-                          {node.icon}
-                        </div>
-                        <div style={{ overflow: 'hidden' }}>
-                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#f8fafc', whiteSpace: 'nowrap' }}>
-                            {node.title}
-                          </div>
-                          <div style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                            {node.sub}
-                          </div>
-                        </div>
-                        {/* Status Dot */}
-                        <span
-                          style={{
-                            position: 'absolute',
-                            top: '6px',
-                            right: '6px',
-                            width: '6px',
-                            height: '6px',
-                            borderRadius: '50%',
-                            backgroundColor: styleState.badgeColor
-                          }}
-                        />
+                        {n.icon}
                       </div>
-
-                      {/* Connector Line between Nodes */}
-                      {idx < nodes.length - 1 && (
-                        <div style={{ display: 'flex', alignItems: 'center', width: '32px', flexShrink: 0 }}>
-                          <div
-                            style={{
-                              height: '2px',
-                              width: '100%',
-                              backgroundColor: loading
-                                ? '#fbbf24'
-                                : response
-                                ? '#10b981'
-                                : '#334155',
-                              transition: 'background-color 0.3s ease'
-                            }}
-                          />
-                          <span
-                            style={{
-                              fontSize: '10px',
-                              color: loading ? '#fbbf24' : response ? '#10b981' : '#475569',
-                              marginLeft: '-4px'
-                            }}
-                          >
-                            ▶
-                          </span>
-                        </div>
-                      )}
-                    </React.Fragment>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '11px', fontWeight: 600, color: '#f8fafc', lineHeight: 1.2 }}>{n.title}</div>
+                        <div style={{ fontSize: '9px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.sub}</div>
+                      </div>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: '6px',
+                          right: '6px',
+                          width: '6px',
+                          height: '6px',
+                          borderRadius: '50%',
+                          backgroundColor: s.dot
+                        }}
+                      />
+                    </div>
                   );
                 })}
               </div>
