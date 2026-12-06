@@ -186,24 +186,47 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
   ];
 
   const topoEdges = [
-    { d: 'M150 150 L180 150', dashed: false },
-    { d: 'M310 137 C 325 137, 325 52, 340 52', dashed: false },
-    { d: 'M310 163 C 325 163, 325 150, 340 150', dashed: false },
-    { d: 'M470 52 L500 52', dashed: false },
-    { d: 'M470 150 L500 150', dashed: false },
-    { d: 'M630 150 L660 150', dashed: false },
-    { d: 'M275 230 L380 182', dashed: true }
+    { from: 'webhook', to: 'if', d: 'M150 150 L180 150' },
+    { from: 'if', to: 'gmail', d: 'M310 137 C 325 137, 325 52, 340 52' },
+    { from: 'if', to: 'agent', d: 'M310 163 C 325 163, 325 150, 340 150' },
+    { from: 'gmail', to: 'respond1', d: 'M470 52 L500 52' },
+    { from: 'agent', to: 'code', d: 'M470 150 L500 150' },
+    { from: 'code', to: 'respond', d: 'M630 150 L660 150' },
+    { from: 'groq', to: 'agent', d: 'M275 230 L380 182', dashed: true }
   ];
 
-  const edgeColor = loading ? '#fbbf24' : response ? '#10b981' : '#334155';
+  // Which canvas nodes actually ran, based on the steps the API returned.
+  // The If node and the Groq model run whenever the agent runs, so they count too.
+  // Gmail and the second Respond node never run for sandbox requests.
+  const ranNodes = (() => {
+    const ran = new Set();
+    const steps = response?.executionSteps;
+    if (!steps || steps[0]?.status === 'error') return ran;
+    steps.forEach((step) => {
+      const n = String(step.node || '').toLowerCase();
+      if (n.includes('webhook') && !n.includes('respond')) ran.add('webhook');
+      if (n.includes('agent')) { ran.add('agent'); ran.add('if'); ran.add('groq'); }
+      if (n.includes('code')) ran.add('code');
+      if (n.includes('respond') && !n.includes('webhook1')) ran.add('respond');
+    });
+    return ran;
+  })();
 
   const topoState = (id) => {
     const isError = response?.executionSteps?.[0]?.status === 'error';
-    if (loading) return { border: '#fbbf24', glow: '0 0 14px rgba(251, 191, 36, 0.25)', dot: '#fbbf24' };
+    if (loading) {
+      return id === 'webhook'
+        ? { border: '#fbbf24', glow: '0 0 14px rgba(251, 191, 36, 0.25)', dot: '#fbbf24' }
+        : { border: 'rgba(71, 85, 105, 0.7)', glow: 'none', dot: '#64748b' };
+    }
     if (isError && id === 'webhook') return { border: '#f43f5e', glow: '0 0 14px rgba(244, 63, 94, 0.3)', dot: '#f43f5e' };
-    if (response && !isError) return { border: '#10b981', glow: '0 0 14px rgba(16, 185, 129, 0.22)', dot: '#10b981' };
+    if (ranNodes.has(id)) return { border: '#10b981', glow: '0 0 14px rgba(16, 185, 129, 0.22)', dot: '#10b981' };
     return { border: 'rgba(71, 85, 105, 0.7)', glow: 'none', dot: '#64748b' };
   };
+
+  // A connector lights up only when both of its ends ran
+  const edgeColorFor = (e) =>
+    !loading && ranNodes.has(e.from) && ranNodes.has(e.to) ? '#10b981' : '#334155';
 
   return (
     <>
@@ -362,7 +385,7 @@ const AgentSandboxWidget = ({ isOpen: externalIsOpen, setIsOpen: externalSetIsOp
                       key={i}
                       d={e.d}
                       fill="none"
-                      stroke={edgeColor}
+                      stroke={edgeColorFor(e)}
                       strokeWidth="2"
                       strokeDasharray={e.dashed ? '5 4' : undefined}
                       markerEnd="url(#topoArrow)"
